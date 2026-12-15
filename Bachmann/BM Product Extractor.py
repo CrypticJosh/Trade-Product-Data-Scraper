@@ -410,16 +410,27 @@ class ExtractorApp:
 
     # ---------- helpers ---------- #
     def show_instructions(self):
-        messagebox.showinfo(
-            "Instructions",
-            "1. Go to the relevant Bachmann page.\n"
-            "2. Press Ctrl+U, then on the opened page press Ctrl+A then Ctrl+C.\n"
-            "3. Paste into a text file named after the page, e.g. \"Coaches Page 1\".\n"
-            "4. Once done for all pages needed, drag them into this window "
-            "(or use Browse Files).\n"
-            "5. CSV and JSON files are exported to the same folder, using the "
-            "same file name as the source."
-        )
+
+        try:
+            url = "https://app-control-6e8a6-default-rtdb.europe-west1.firebasedatabase.app/apps/bm_extractor_instructions.json"
+            response = requests.get(url, timeout=5)
+            instructions = response.json()
+
+            if instructions:
+                    instructions = instructions.split("_b")
+                    title = instructions[0].strip()
+                    instructions = "\n".join(instructions.strip()
+                    for instructions in instructions[1:]
+                    if instructions.strip())
+                    messagebox.showinfo(title, instructions)
+                
+
+        except Exception:
+            messagebox.showerror(
+                "Unable to Verify Connection",
+                "Please check your internet connection and try again. "
+                "If the problem continues, contact support."
+            )
 
     def browse_files(self):
         filenames = filedialog.askopenfilenames(
