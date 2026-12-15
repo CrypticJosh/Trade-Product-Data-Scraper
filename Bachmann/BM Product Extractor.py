@@ -493,7 +493,6 @@ class ExtractorApp:
                 json_file = source.with_suffix(".json")
                 csv_file = source.with_suffix(".csv")
 
-                save_json(products, json_file)
                 save_csv(products, csv_file)
 
                 success_count += 1
