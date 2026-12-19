@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10131b">
+  <title>Railtec Stock Exporter</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0d1017;
+      --panel: #151a24;
+      --panel-2: #1b2230;
+      --line: #2a3445;
+      --text: #eef2f8;
+      --muted: #9aa7ba;
+      --accent: #a6e35c;
+      --accent-dark: #182511;
+      --danger: #ff7777;
+      --warning: #f4c66a;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse at 85% 0%, rgba(166,227,92,.09), transparent 34rem),
+        var(--bg);
+      color: var(--text);
+      font: 15px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    .shell { width: min(100% - 36px, 1080px); margin: 0 auto; padding: 54px 0 70px; }
+    header { margin-bottom: 30px; }
+    .eyebrow { color: var(--accent); font-size: 11px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
+    h1 { margin: 9px 0 8px; font-size: clamp(30px, 5vw, 46px); line-height: 1.08; letter-spacing: -.045em; }
+    .intro { max-width: 650px; color: var(--muted); font-size: 16px; margin: 0; }
+    .panel {
+      background: linear-gradient(145deg, rgba(255,255,255,.025), transparent 55%), var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: 0 18px 55px rgba(0,0,0,.18);
+    }
+    .upload-zone {
+      min-height: 220px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 26px; border: 1.5px dashed #526078;
+      border-radius: 13px; background: rgba(255,255,255,.018); cursor: pointer;
+      transition: .18s ease;
+    }
+    .upload-zone:hover, .upload-zone.dragover { border-color: var(--accent); background: rgba(166,227,92,.055); }
+    .upload-icon {
+      width: 52px; height: 52px; display: grid; place-items: center; border-radius: 15px;
+      color: var(--accent); background: var(--accent-dark); margin-bottom: 14px;
+    }
+    .upload-icon svg { width: 25px; height: 25px; }
+    .upload-zone strong { font-size: 17px; }
+    .upload-zone p { margin: 5px 0 14px; color: var(--muted); }
+    .browse { color: var(--accent); font-weight: 750; text-decoration: underline; text-underline-offset: 3px; }
+    input[type=file] { display: none; }
+    .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 18px; flex-wrap: wrap; }
+    .file-count { color: var(--muted); font-size: 13px; }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    button {
+      border: 1px solid var(--line); border-radius: 10px; padding: 11px 16px;
+      background: var(--panel-2); color: var(--text); font: inherit; font-weight: 750;
+      cursor: pointer; transition: .15s ease;
+    }
+    button:hover:not(:disabled) { border-color: #718099; transform: translateY(-1px); }
+    button:disabled { opacity: .4; cursor: not-allowed; }
+    button.primary { color: #10160b; background: var(--accent); border-color: var(--accent); }
+    button.primary:hover:not(:disabled) { background: #b8f477; }
+    .message { margin-top: 15px; color: var(--muted); font-size: 13px; min-height: 20px; }
+    .message.error { color: var(--danger); }
+    .message.success { color: var(--accent); }
+    .results { margin-top: 22px; }
+    .results-head { display: flex; justify-content: space-between; align-items: end; gap: 16px; margin-bottom: 14px; flex-wrap: wrap; }
+    h2 { margin: 0; font-size: 20px; letter-spacing: -.02em; }
+    .subhead { color: var(--muted); font-size: 13px; margin-top: 3px; }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 18px 0; }
+    .stat { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 14px; min-width: 0; }
+    .stat span { display: block; color: var(--muted); font-size: 12px; }
+    .stat strong { display: block; margin-top: 4px; font-size: 25px; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+    .table-wrap { overflow: auto; border: 1px solid var(--line); border-radius: 12px; }
+    table { width: 100%; border-collapse: collapse; min-width: 570px; }
+    th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+    th { color: var(--muted); background: var(--panel-2); font-size: 11px; letter-spacing: .09em; text-transform: uppercase; }
+    td { font-size: 13px; }
+    tr:last-child td { border-bottom: 0; }
+    td.code { color: var(--accent); font-weight: 750; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .status { display: inline-flex; padding: 4px 8px; border-radius: 99px; font-size: 11px; font-weight: 800; white-space: nowrap; }
+    .status.in { color: #b9f47d; background: rgba(166,227,92,.12); }
+    .status.low { color: var(--warning); background: rgba(244,198,106,.12); }
+    .status.out { color: #ff9999; background: rgba(255,119,119,.12); }
+    .status.unknown { color: #c0cad8; background: rgba(192,202,216,.1); }
+    .footnote { margin: 16px 2px 0; color: var(--muted); font-size: 12px; }
+    .hidden { display: none !important; }
+    @media (max-width: 650px) {
+      .shell { width: min(100% - 24px, 1080px); padding-top: 34px; }
+      .panel { padding: 16px; }
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .toolbar { align-items: stretch; }
+      .actions { width: 100%; }
+      .actions button { flex: 1; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div class="eyebrow">Golden Valley Hobbies · Railtec</div>
+      <h1>Stock list exporter</h1>
+      <p class="intro">Drop in one or more saved product-listing HTML pages. Get a clean CSV containing each product’s stock status, title and product code.</p>
+    </header>
+
+    <section class="panel" aria-label="HTML file uploader">
+      <label class="upload-zone" id="dropZone" for="fileInput">
+        <span class="upload-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M4 15.5v3A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5v-3"/>
+          </svg>
+        </span>
+        <strong>Drop your HTML files here</strong>
+        <p>Upload multiple pages together, or <span class="browse">browse files</span></p>
+        <span class="file-count">HTML and HTM files · processed locally in your browser</span>
+      </label>
+      <input id="fileInput" type="file" accept=".html,.htm,text/html" multiple>
+      <div class="toolbar">
+        <span class="file-count" id="fileSummary">No files selected</span>
+        <div class="actions">
+          <button id="clearBtn" type="button" disabled>Clear</button>
+          <button id="exportBtn" class="primary" type="button" disabled>Download CSV</button>
+        </div>
+      </div>
+      <div class="message" id="message" role="status" aria-live="polite">Choose your saved Golden Valley Hobbies HTML pages to get started.</div>
+    </section>
+
+    <section class="results hidden" id="results" aria-label="Extracted products">
+      <div class="results-head">
+        <div>
+          <h2>Extracted products</h2>
+          <div class="subhead" id="resultSummary">Previewing extracted rows</div>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="stat"><span>Total products</span><strong id="totalCount">0</strong></div>
+        <div class="stat"><span>In Stock</span><strong id="inCount">0</strong></div>
+        <div class="stat"><span>Low Stock</span><strong id="lowCount">0</strong></div>
+        <div class="stat"><span>Out of Stock</span><strong id="outCount">0</strong></div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Stock Status</th><th>Product title</th><th>Product code</th></tr></thead>
+          <tbody id="previewBody"></tbody>
+        </table>
+      </div>
+      <p class="footnote" id="previewNote"></p>
+    </section>
+    <p class="footnote">Your files are not uploaded to a server. Extraction and CSV creation happen entirely on your device.</p>
+  </main>
+
+<script>
+(() => {
+  const fileInput = document.getElementById('fileInput');
+  const dropZone = document.getElementById('dropZone');
+  const message = document.getElementById('message');
+  const fileSummary = document.getElementById('fileSummary');
+  const results = document.getElementById('results');
+  const previewBody = document.getElementById('previewBody');
+  const exportBtn = document.getElementById('exportBtn');
+  const clearBtn = document.getElementById('clearBtn');
+
+  let products = [];
+  let selectedFiles = [];
+
+  function cleanText(value) {
+    return (value || '').replace(/\s+/g, ' ').trim();
+  }
+
+  function extractProductCode(title) {
+    // Golden Valley titles commonly use codes such as "2-1003", "4-3325"
+    // and sometimes include "mm" between the scale digit and hyphen.
+    const match = title.match(/\b(\d+)\s*(?:mm)?\s*-\s*(\d{3,5})\b/i);
+    return match ? `${match[1]}-${match[2]}` : '';
+  }
+
+  function getStockStatus(card) {
+    const stockNode = card.querySelector('li.stock');
+    if (!stockNode) return 'Unknown';
+    const status = cleanText(stockNode.childNodes.length
+      ? Array.from(stockNode.childNodes)
+          .filter(node => node.nodeType === Node.TEXT_NODE)
+          .map(node => node.textContent).join(' ')
+      : stockNode.textContent);
+    const value = status || cleanText(stockNode.textContent);
+    if (/out\s+of\s+stock|sold\s+out|unavailable/i.test(value)) return 'Out of Stock';
+    if (/low\s+stock|only\s+\d+/i.test(value)) return 'Low Stock';
+    if (/in\s+stock/i.test(value)) return 'In Stock';
+    return value || 'Unknown';
+  }
+
+  function parseHtmlFile(file) {
+    return file.text().then(source => {
+      const doc = new DOMParser().parseFromString(source, 'text/html');
+      const cards = Array.from(doc.querySelectorAll('.product-box'));
+      if (!cards.length) {
+        return { fileName: file.name, products: [], warning: 'No .product-box product cards were found.' };
+      }
+
+      const rows = [];
+      cards.forEach((card, index) => {
+        const title = cleanText(card.querySelector('.product-title h2')?.textContent)
+          || cleanText(card.querySelector('.product-title')?.textContent);
+        if (!title) return;
+        rows.push({
+          stockStatus: getStockStatus(card),
+          productTitle: title,
+          productCode: extractProductCode(title),
+          sourceFile: file.name,
+          cardNumber: index + 1
+        });
+      });
+      return { fileName: file.name, products: rows, warning: '' };
+    });
+  }
+
+  function setMessage(text, type = '') {
+    message.textContent = text;
+    message.className = `message ${type}`;
+  }
+
+  function render() {
+    const total = products.length;
+    const inStock = products.filter(p => p.stockStatus === 'In Stock').length;
+    const lowStock = products.filter(p => p.stockStatus === 'Low Stock').length;
+    const outStock = products.filter(p => p.stockStatus === 'Out of Stock').length;
+
+    fileSummary.textContent = selectedFiles.length
+      ? `${selectedFiles.length} HTML file${selectedFiles.length === 1 ? '' : 's'} selected`
+      : 'No files selected';
+    exportBtn.disabled = total === 0;
+    clearBtn.disabled = selectedFiles.length === 0;
+    results.classList.toggle('hidden', total === 0);
+
+    document.getElementById('totalCount').textContent = total.toLocaleString();
+    document.getElementById('inCount').textContent = inStock.toLocaleString();
+    document.getElementById('lowCount').textContent = lowStock.toLocaleString();
+    document.getElementById('outCount').textContent = outStock.toLocaleString();
+    document.getElementById('resultSummary').textContent =
+      `${total.toLocaleString()} products found across ${selectedFiles.length} file${selectedFiles.length === 1 ? '' : 's'}`;
+
+    previewBody.replaceChildren();
+    products.slice(0, 12).forEach(product => {
+      const tr = document.createElement('tr');
+      const statusCell = document.createElement('td');
+      const pill = document.createElement('span');
+      pill.className = 'status ' + (
+        product.stockStatus === 'In Stock' ? 'in' :
+        product.stockStatus === 'Low Stock' ? 'low' :
+        product.stockStatus === 'Out of Stock' ? 'out' : 'unknown'
+      );
+      pill.textContent = product.stockStatus;
+      statusCell.append(pill);
+      const titleCell = document.createElement('td');
+      titleCell.textContent = product.productTitle;
+      const codeCell = document.createElement('td');
+      codeCell.className = 'code';
+      codeCell.textContent = product.productCode || 'Not found';
+      tr.append(statusCell, titleCell, codeCell);
+      previewBody.append(tr);
+    });
+    document.getElementById('previewNote').textContent = total > 12
+      ? `Showing the first 12 of ${total.toLocaleString()} products. The CSV will include every extracted product.`
+      : 'The preview shows every extracted product.';
+  }
+
+  async function processFiles(fileList) {
+    const files = Array.from(fileList || []).filter(file => /\.(html?|HTML?)$/.test(file.name));
+    if (!files.length) {
+      setMessage('Please choose one or more .html or .htm files.', 'error');
+      return;
+    }
+    selectedFiles = files;
+    products = [];
+    render();
+    setMessage(`Reading ${files.length} file${files.length === 1 ? '' : 's'}…`);
+
+    try {
+      const parsed = await Promise.all(files.map(parseHtmlFile));
+      products = parsed.flatMap(result => result.products);
+      const noCards = parsed.filter(result => result.warning).map(result => result.fileName);
+      const missingCodes = products.filter(product => !product.productCode).length;
+      render();
+
+      if (!products.length) {
+        setMessage('No products were extracted. Check that these are saved Golden Valley Hobbies product-listing pages.', 'error');
+      } else {
+        let summary = `Successfully extracted ${products.length} product${products.length === 1 ? '' : 's'}.`;
+        if (noCards.length) summary += ` No product cards found in: ${noCards.join(', ')}.`;
+        if (missingCodes) summary += ` ${missingCodes} product${missingCodes === 1 ? '' : 's'} had no recognisable product code.`;
+        setMessage(summary, noCards.length || missingCodes ? '' : 'success');
+      }
+    } catch (error) {
+      products = [];
+      render();
+      setMessage(`Could not read one of the selected files: ${error.message}`, 'error');
+    }
+  }
+
+  function csvCell(value) {
+    let text = String(value ?? '');
+    // Guard against spreadsheet formula execution if unexpected source text begins with a formula marker.
+    if (/^[=+\-@]/.test(text)) text = "'" + text;
+    return '"' + text.replace(/"/g, '""') + '"';
+  }
+
+  function downloadCsv() {
+    if (!products.length) return;
+    const rows = [
+      ['Stock Status', 'Product title', 'Product code'],
+      ...products.map(p => [p.stockStatus, p.productTitle, p.productCode])
+    ];
+    const csv = '\uFEFF' + rows.map(row => row.map(csvCell).join(',')).join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'golden-valley-hobbies-stock.csv';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    setMessage(`CSV created with ${products.length} product${products.length === 1 ? '' : 's'}.`, 'success');
+  }
+
+  function clearAll() {
+    products = [];
+    selectedFiles = [];
+    fileInput.value = '';
+    render();
+    setMessage('Choose your saved Golden Valley Hobbies HTML pages to get started.');
+  }
+
+  fileInput.addEventListener('change', event => processFiles(event.target.files));
+  exportBtn.addEventListener('click', downloadCsv);
+  clearBtn.addEventListener('click', clearAll);
+
+  ['dragenter', 'dragover'].forEach(name => dropZone.addEventListener(name, event => {
+    event.preventDefault();
+    dropZone.classList.add('dragover');
+  }));
+  ['dragleave', 'drop'].forEach(name => dropZone.addEventListener(name, event => {
+    event.preventDefault();
+    dropZone.classList.remove('dragover');
+  }));
+  dropZone.addEventListener('drop', event => processFiles(event.dataTransfer.files));
+})();
+</script>
+</body>
+</html>
